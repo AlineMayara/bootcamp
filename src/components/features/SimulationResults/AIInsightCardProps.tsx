@@ -28,16 +28,29 @@ export function AIInsightsCard({ simulationId }: AIInsightCardProps) {
 
   const [question, setQuestion] = useState('')
   const chatRef = useRef<HTMLDivElement | null>(null)
+  const previousConversationLength = useRef(0)
 
   useEffect(() => {
-    if (!chatRef.current) {
+    const chatElement = chatRef.current
+
+    if (!chatElement) {
       return
     }
 
-    chatRef.current.scrollTo({
-      top: chatRef.current.scrollHeight,
-      behavior: 'smooth',
-    })
+    const isNearBottom =
+      chatElement.scrollHeight - chatElement.scrollTop - chatElement.clientHeight < 80
+    const hasNewMessages = conversation.length !== previousConversationLength.current
+
+    if (hasNewMessages && isNearBottom) {
+      requestAnimationFrame(() => {
+        chatElement.scrollTo({
+          top: chatElement.scrollHeight,
+          behavior: 'smooth',
+        })
+      })
+    }
+
+    previousConversationLength.current = conversation.length
   }, [conversation, isAsking])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {

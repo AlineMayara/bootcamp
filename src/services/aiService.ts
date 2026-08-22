@@ -4,7 +4,7 @@ import type { CoachMessage, SimulationRecord } from '@/data/simulation'
 interface GeminiResponse {
   candidates: Array<{
     content: {
-      parts: Array<{ text: string }>
+      parts: Array<{ text?: string }>
     }
   }>
 }
@@ -31,13 +31,27 @@ export interface InsightData {
   }
 }
 
-const API_KEY = String(import.meta.env.VITE_GEMINI_API_KEY || '')
-const MODEL_NAME = 'gemini-flash-latest'
+const API_KEY = String(import.meta.env.VITE_GEMINI_API_KEY || '').trim()
+const MODEL_NAME = 'gemini-3.1-flash-lite'
 const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${API_KEY}`
+
+const getGeminiText = (response: GeminiResponse | undefined) => {
+  const text = response?.candidates
+    ?.flatMap((candidate) => candidate.content?.parts ?? [])
+    .map((part) => part.text ?? '')
+    .join('\n')
+    .trim()
+
+  if (!text) {
+    return null
+  }
+
+  return text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim()
+}
 
 const callGeminiAPI = async (prompt: string) => {
   if (!API_KEY) {
-    throw new Error('Missing Gemini API key')
+    throw new Error('Chave da API do Gemini não configurada. Adicione VITE_GEMINI_API_KEY no arquivo .env.local.')
   }
 
   const response = await fetch(GEMINI_API_URL, {
@@ -123,8 +137,7 @@ export const getInsight = async (prompt: string) => {
     }
 
     const response = await callGeminiAPI(prompt)
-
-    const raw = response?.candidates?.[0]?.content?.parts?.[0]?.text
+    const raw = getGeminiText(response)
 
     if (!raw) {
       throw new Error('Resposta inesperada da API do Gemini')
@@ -133,10 +146,9 @@ export const getInsight = async (prompt: string) => {
     try {
       return JSON.parse(raw) as InsightData
     } catch {
-      throw new Error('Falha ao parsear resposta da API')
+      throw new Error('Falha ao parsear resposta da API do Gemini')
     }
   } catch (err) {
-    // Re-throw with a clearer message for the hook to display
     throw err instanceof Error ? err : new Error('Erro desconhecido ao obter insight')
   }
 }
@@ -154,7 +166,7 @@ export const askFinancialCoach = async (
     }
 
     const response = await callGeminiAPI(prompt)
-    const raw = response?.candidates?.[0]?.content?.parts?.[0]?.text
+    const raw = getGeminiText(response)
 
     if (!raw) {
       throw new Error('Resposta inesperada da API do Gemini')
